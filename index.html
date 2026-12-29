@@ -130,6 +130,54 @@ const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"e
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
+// Apply the rear-wall photo texture revision to the existing game pack.
+// The original pack is retained as a fail-safe; no gameplay resources are changed.
+const basePackPreload = engine.preloadFile.bind(engine);
+async function applyPortraitPatch(pack, delta) {
+	const shaHex = async b => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('');
+	if (pack.byteLength !== 31477740 || await shaHex(pack) !== '9dbc83e234c83818ecf08887099c2851ded78be704864f07636f0f3839f36eff') throw new Error('Unexpected game pack revision');
+	const bytes = new Uint8Array(delta);
+	if (bytes.length < 8 || String.fromCharCode(...bytes.slice(0,4)) !== 'BTW1') throw new Error('Invalid portrait update');
+	const view = new DataView(delta), count = view.getUint32(4,true);
+	let cursor = 8;
+	const spans = [];
+	for (let i=0; i<count; i++) {
+		if (cursor+8 > bytes.length) throw new Error('Incomplete portrait update');
+		const offset = view.getUint32(cursor,true), length = view.getUint32(cursor+4,true);
+		cursor += 8;
+		if (offset+length > pack.byteLength || cursor+length > bytes.length) throw new Error('Invalid portrait update bounds');
+		spans.push([offset,bytes.subarray(cursor,cursor+length)]);
+		cursor += length;
+	}
+	if (cursor !== bytes.length) throw new Error('Unexpected portrait update bytes');
+	const output = new Uint8Array(pack.slice(0));
+	for (const [offset, data] of spans) output.set(data,offset);
+	if (await shaHex(output) !== 'ba989283ec6d97e45086dbb14b7e48d5e656666870e0bb256d6eaf18c5c42520') throw new Error('Portrait update checksum mismatch');
+	return output.buffer;
+}
+engine.preloadFile = async function(file, path) {
+	if (file !== 'index.pck') return basePackPreload(file,path);
+	let pack;
+	try {
+		const result = await fetch(file);
+		if (!result.ok) throw new Error('Game pack download failed');
+		pack = await result.arrayBuffer();
+	} catch (error) {
+		console.warn(error);
+		return basePackPreload(file,path);
+	}
+	try {
+		const update = await fetch('rear-portrait.patch?v=1');
+		if (!update.ok) throw new Error('Portrait download failed');
+		const patched = await applyPortraitPatch(pack,await update.arrayBuffer());
+		return basePackPreload(patched,path || file);
+	} catch (error) {
+		console.warn('Using original game pack:',error);
+		return basePackPreload(pack,path || file);
+	}
+};
+
+
 (function () {
 	const statusOverlay = document.getElementById('status');
 	const statusProgress = document.getElementById('status-progress');
