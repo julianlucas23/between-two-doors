@@ -152,7 +152,7 @@ async function applyPortraitPatch(pack, delta) {
 	if (cursor !== bytes.length) throw new Error('Unexpected portrait update bytes');
 	const output = new Uint8Array(pack.slice(0));
 	for (const [offset, data] of spans) output.set(data,offset);
-	if (await shaHex(output) !== '8c3abd891198ce448e09552f07e7e7034568d7342bb5efa9aec5d464ce4b8942') throw new Error('Portrait update checksum mismatch');
+	if (await shaHex(output) !== '0c7b5a845b84c2ecaabc09c12a352d2670852957f825ea2d818f0a6c8c00260e') throw new Error('Portrait update checksum mismatch');
 	return output.buffer;
 }
 engine.preloadFile = async function(file, path) {
@@ -167,9 +167,13 @@ engine.preloadFile = async function(file, path) {
 		return basePackPreload(file,path);
 	}
 	try {
-		const update = await fetch('wall-photos-v3.patch?v=3');
-		if (!update.ok) throw new Error('Portrait download failed');
-		const patched = await applyPortraitPatch(pack,await update.arrayBuffer());
+		const updates = await Promise.all(['wall-photos-v4-a.patch','wall-photos-v4-b.patch'].map(url => fetch(url)));
+		if (updates.some(update => !update.ok)) throw new Error('Photo download failed');
+		const chunks = await Promise.all(updates.map(update => update.arrayBuffer()));
+		const delta = new Uint8Array(chunks.reduce((total,chunk) => total+chunk.byteLength,0));
+		let deltaOffset = 0;
+		for (const chunk of chunks) { delta.set(new Uint8Array(chunk),deltaOffset); deltaOffset += chunk.byteLength; }
+		const patched = await applyPortraitPatch(pack,delta.buffer);
 		return basePackPreload(patched,path || file);
 	} catch (error) {
 		console.warn('Using original game pack:',error);
