@@ -130,7 +130,7 @@ const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"e
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
-// Apply the rear-wall photo texture revision to the existing game pack.
+// Apply the wall-photo texture revision to the existing game pack.
 // The original pack is retained as a fail-safe; no gameplay resources are changed.
 const basePackPreload = engine.preloadFile.bind(engine);
 async function applyPortraitPatch(pack, delta) {
@@ -152,7 +152,7 @@ async function applyPortraitPatch(pack, delta) {
 	if (cursor !== bytes.length) throw new Error('Unexpected portrait update bytes');
 	const output = new Uint8Array(pack.slice(0));
 	for (const [offset, data] of spans) output.set(data,offset);
-	if (await shaHex(output) !== 'ba989283ec6d97e45086dbb14b7e48d5e656666870e0bb256d6eaf18c5c42520') throw new Error('Portrait update checksum mismatch');
+	if (await shaHex(output) !== 'e1dc0ca375f46482ef39a05e11c3f29ab0e390c2d150ad79e069cc00d1e11b62') throw new Error('Portrait update checksum mismatch');
 	return output.buffer;
 }
 engine.preloadFile = async function(file, path) {
@@ -167,7 +167,7 @@ engine.preloadFile = async function(file, path) {
 		return basePackPreload(file,path);
 	}
 	try {
-		const update = await fetch('rear-portrait.patch?v=1');
+		const update = await fetch('wall-photos.patch?v=2');
 		if (!update.ok) throw new Error('Portrait download failed');
 		const patched = await applyPortraitPatch(pack,await update.arrayBuffer());
 		return basePackPreload(patched,path || file);
