@@ -177,7 +177,7 @@ async function applyWallLayout(pack, delta) {
 			output.set(source.subarray(from,from+length),offset);
 		}
 	}
-	if (cursor !== bytes.length || await shaHex(output) !== 'd56485946bf1840f44eaff577a8d66e19fc5aeb1ec9262c35115bad4594dace6') throw new Error('Wall layout checksum mismatch');
+	if (cursor !== bytes.length || await shaHex(output) !== 'afc26680e3d21e5a6baf09fc9bd05e5723713f47a71eb937ae12ad87171aea9b') throw new Error('Wall layout checksum mismatch');
 	return output.buffer;
 }
 engine.preloadFile = async function(file, path) {
@@ -201,7 +201,7 @@ engine.preloadFile = async function(file, path) {
 		const patched = await applyPortraitPatch(pack,delta.buffer);
 		let finalPack = patched;
 		try {
-			const layout = await fetch('wall-layout-v6-01.patch');
+			const layout = await fetch('wall-layout-v7-01.patch');
 			if (!layout.ok) throw new Error('Wall layout download failed');
 			finalPack = await applyWallLayout(patched,await layout.arrayBuffer());
 		} catch (error) { console.warn('Using previous photo layout:',error); }
