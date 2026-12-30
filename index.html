@@ -155,6 +155,31 @@ async function applyPortraitPatch(pack, delta) {
 	if (await shaHex(output) !== '0c7b5a845b84c2ecaabc09c12a352d2670852957f825ea2d818f0a6c8c00260e') throw new Error('Portrait update checksum mismatch');
 	return output.buffer;
 }
+async function applyWallLayout(pack, delta) {
+	const shaHex = async b => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('');
+	const bytes = new Uint8Array(delta), view = new DataView(delta);
+	if (pack.byteLength !== 31477740 || await shaHex(pack) !== '0c7b5a845b84c2ecaabc09c12a352d2670852957f825ea2d818f0a6c8c00260e') throw new Error('Unexpected photo pack');
+	if (bytes.length < 12 || String.fromCharCode(...bytes.slice(0,4)) !== 'BTW2' || view.getUint32(4,true) !== 34162876) throw new Error('Invalid wall layout');
+	const output = new Uint8Array(34162876), source = new Uint8Array(pack);
+	output.set(source);
+	let cursor = 12;
+	for (let i=0,count=view.getUint32(8,true); i<count; i++) {
+		if (cursor+12 > bytes.length) throw new Error('Incomplete wall layout');
+		const offset=view.getUint32(cursor,true), length=view.getUint32(cursor+4,true), from=view.getUint32(cursor+8,true);
+		cursor += 12;
+		if (offset+length > output.length) throw new Error('Invalid wall layout bounds');
+		if (from === 0xffffffff) {
+			if (cursor+length > bytes.length) throw new Error('Incomplete wall layout bytes');
+			output.set(bytes.subarray(cursor,cursor+length),offset);
+			cursor += length;
+		} else {
+			if (from+length > source.length) throw new Error('Invalid wall layout source');
+			output.set(source.subarray(from,from+length),offset);
+		}
+	}
+	if (cursor !== bytes.length || await shaHex(output) !== '081b9c198e6df15b190103ec04a3e78eb6cdd1a3b917d2f9ab649d67d7d3301f') throw new Error('Wall layout checksum mismatch');
+	return output.buffer;
+}
 engine.preloadFile = async function(file, path) {
 	if (file !== 'index.pck') return basePackPreload(file,path);
 	let pack;
@@ -174,7 +199,13 @@ engine.preloadFile = async function(file, path) {
 		let deltaOffset = 0;
 		for (const chunk of chunks) { delta.set(new Uint8Array(chunk),deltaOffset); deltaOffset += chunk.byteLength; }
 		const patched = await applyPortraitPatch(pack,delta.buffer);
-		return basePackPreload(patched,path || file);
+		let finalPack = patched;
+		try {
+			const layout = await fetch('wall-layout-v5-01.patch');
+			if (!layout.ok) throw new Error('Wall layout download failed');
+			finalPack = await applyWallLayout(patched,await layout.arrayBuffer());
+		} catch (error) { console.warn('Using previous photo layout:',error); }
+		return basePackPreload(finalPack,path || file);
 	} catch (error) {
 		console.warn('Using original game pack:',error);
 		return basePackPreload(pack,path || file);
