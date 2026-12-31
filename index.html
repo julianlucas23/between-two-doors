@@ -183,7 +183,7 @@ async function applyWallLayout(pack, delta) {
 async function applyToiletScene(pack, scene, verifyBase = true) {
 	const digest = async b => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2,'0')).join('');
 	if (pack.byteLength !== 34162988 || (verifyBase && await digest(pack) !== 'afc26680e3d21e5a6baf09fc9bd05e5723713f47a71eb937ae12ad87171aea9b')) throw new Error('Unexpected wall-layout revision');
-	if (scene.byteLength !== 3895059 || await digest(scene) !== '7175e91e4d94aba2f349966f2c732e8f2774c6adc3c2b0fc89ba4c5767ab3d62') throw new Error('Invalid toilet scene');
+	if (scene.byteLength !== 3898579 || await digest(scene) !== 'e63077aa1aca2fecdc12219695873c849eced3705234f407afb4f7dcd5263b73') throw new Error('Invalid toilet scene');
 	const source = new Uint8Array(pack), view = new DataView(pack);
 	const base = Number(view.getBigUint64(24,true)), dir = Number(view.getBigUint64(32,true));
 	if (dir !== 34159728 || base !== 112) throw new Error('Invalid game pack directory');
@@ -200,7 +200,7 @@ async function applyToiletScene(pack, scene, verifyBase = true) {
 			if (oldOffset !== 31477744 || oldSize !== 2681977 || await digest(source.subarray(oldOffset,oldOffset+oldSize)) !== '9f8148ae825864f1ac20894a6a32e69e00ab30368f43491a1f0cdb5a996fb7f5') throw new Error('Unexpected original scene');
 			const entry=dirPos+cursor-dir;
 			dest.setBigUint64(entry,BigInt(scenePos-base),true);dest.setBigUint64(entry+8,BigInt(scene.byteLength),true);
-			output.set(Uint8Array.from('cb8f2becbadc9c0f9c44d26ca81fac9b'.match(/../g),x=>parseInt(x,16)),entry+16);
+			output.set(Uint8Array.from('68f5c7d14f924e57e6e6b4e213c3ae0d'.match(/../g),x=>parseInt(x,16)),entry+16);
 			found=true; break;
 		}
 		cursor+=36;
@@ -235,7 +235,7 @@ engine.preloadFile = async function(file, path) {
 			finalPack = await applyWallLayout(patched,await layout.arrayBuffer());
 		} catch (error) { console.warn('Using previous photo layout:',error); }
 		try {
-			const pieces = await Promise.all(["lived-in-v23-00.bin","lived-in-v23-01.bin","lived-in-v23-02.bin","lived-in-v23-03.bin","lived-in-v23-04.bin","lived-in-v23-05.bin","lived-in-v23-06.bin","lived-in-v23-07.bin","lived-in-v23-08.bin"].map(url => fetch(url)));
+			const pieces = await Promise.all(["lived-in-v24-00.bin","lived-in-v24-01.bin","lived-in-v24-02.bin","lived-in-v24-03.bin","lived-in-v24-04.bin","lived-in-v24-05.bin","lived-in-v24-06.bin","lived-in-v24-07.bin","lived-in-v24-08.bin"].map(url => fetch(url)));
 			if (pieces.some(r=>!r.ok)) throw new Error('Toilet update download failed');
 			const parts=await Promise.all(pieces.map(r=>r.arrayBuffer())), scene=new Uint8Array(parts.reduce((s,p)=>s+p.byteLength,0));
 			let pos=0; for (const p of parts) { scene.set(new Uint8Array(p),pos); pos+=p.byteLength; }
